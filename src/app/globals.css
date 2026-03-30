@@ -121,8 +121,10 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
+  body, html {
+    @apply bg-background text-foreground h-full w-full overflow-hidden;
+    margin: 0;
+    padding: 0;
   }
   html {
     @apply font-sans;
