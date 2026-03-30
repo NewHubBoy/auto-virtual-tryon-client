@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -r \"AssetRecordType\\\\|createAsset\" /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/tldraw/dist-esm/ --include=*.d.ts -l)",
+      "Bash(grep -r \"export.*createShapeId\\\\|export.*AssetRecordType\" /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/tldraw/dist-esm/ --include=*.d.mts -l)",
+      "Bash(ls /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/tldraw/dist-esm/*.d.*)",
+      "Bash(ls /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/tldraw/dist-esm/index*)",
+      "Bash(grep -r export.*createShapeId /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/@tldraw/ --include=*.mjs)",
+      "Bash(grep -r \"function createShapeId\\\\|const createShapeId\\\\|createShapeId =\" /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/@tldraw/ --include=*.mjs)",
+      "Bash(npx next:*)"
+    ]
+  }
+}
