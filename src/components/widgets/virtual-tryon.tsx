@@ -1,7 +1,8 @@
 "use client";
 
-import { useEditor } from "tldraw";
+import { useEditor, createShapeId, AssetRecordType } from "tldraw";
 import { type IWidgetShape } from "./widget-shape";
+import { sendWidgetsToBack } from "@/app/page";
 
 export function VirtualTryOnWidget({ shape }: { shape: IWidgetShape }) {
   const editor = useEditor();
@@ -21,6 +22,57 @@ export function VirtualTryOnWidget({ shape }: { shape: IWidgetShape }) {
   };
 
   const p = shape.props.widgetProps || {};
+
+  const handleTryOn = () => {
+    if (!p.personImage || !p.garmentImage) return;
+
+    const bounds = editor.getShapePageBounds(shape.id);
+    if (!bounds) return;
+
+    const IMG_W = 240;
+    const IMG_H = 320;
+    const GRID_GAP = 20;
+
+    // 靠着组件的右侧生成
+    const startX = bounds.maxX + 40;
+    // 上边缘对齐
+    const startY = bounds.y;
+
+    const images = [
+      { name: "person.png", src: p.personImage },
+      { name: "garment.png", src: p.garmentImage }
+    ];
+
+    const assets = images.map((img) => ({
+      id: AssetRecordType.createId(),
+      typeName: "asset" as const,
+      type: "image" as const,
+      meta: {},
+      props: {
+        name: img.name,
+        src: img.src,
+        w: IMG_W,
+        h: IMG_H,
+        fileSize: 1024,
+        mimeType: "image/png",
+        isAnimated: false,
+      },
+    }));
+
+    editor.createAssets(assets);
+
+    editor.createShapes(
+      assets.map((asset, i) => ({
+        id: createShapeId(),
+        type: "image" as const,
+        x: startX + i * (IMG_W + GRID_GAP),
+        y: startY,
+        props: { assetId: asset.id, w: IMG_W, h: IMG_H },
+      }))
+    );
+
+    sendWidgetsToBack(editor);
+  };
 
   return (
     <div className="flex flex-col w-full h-full bg-white/80 dark:bg-black/80 backdrop-blur-xl rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] ring-1 ring-black/5 dark:ring-white/10 overflow-hidden pointer-events-auto transition-shadow hover:shadow-[0_8px_30px_rgb(0,0,0,0.12)]">
@@ -43,6 +95,7 @@ export function VirtualTryOnWidget({ shape }: { shape: IWidgetShape }) {
       <div className="px-2.5 pb-2.5 pt-0.5">
         <button 
           onPointerDown={(e) => e.stopPropagation()}
+          onClick={handleTryOn}
           className="w-full py-2.5 rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] text-foreground text-xs font-semibold shadow-sm active:scale-[0.98] transition-all hover:bg-black/5 dark:hover:bg-white/5 outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/20 flex items-center justify-center gap-2"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="M22 8l-2 2 2 2-2 2 2 2"/><path d="M12 2v20"/><path d="m14 18-2 2-2-2"/><path d="m14 6-2-2-2 2"/></svg>

@@ -14,8 +14,7 @@ const IMG_W = 240;
 const IMG_H = 320;
 const GRID_GAP = 20;
 
-/** Send all custom-widget shapes to the back so images are always on top */
-function sendWidgetsToBack(editor: ReturnType<typeof useEditor>) {
+export function sendWidgetsToBack(editor: ReturnType<typeof useEditor>) {
   const widgetIds = editor
     .getCurrentPageShapes()
     .filter((s) => (s as any).type === "custom-widget")
@@ -328,6 +327,8 @@ export default function Home() {
           editor.updateInstanceState({ isGridMode: true });
           // 开启智能对齐模式（组件靠近时自动显示辅助线并吸附）
           editor.user.updateUserPreferences({ isSnapMode: true });
+          // 设置默认缩放为 75%
+          editor.setCamera({ x: 0, y: 0, z: 0.75 });
         }}
       >
         <LeftToolbar />

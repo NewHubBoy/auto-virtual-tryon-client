@@ -19,7 +19,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     id: "virtual-tryon",
     toolbarIcon: "✨",
     label: "AI Virtual Try-On",
-    defaultSize: { w: 390, h: 382 },
+    defaultSize: { w: 390, h: 400 },
     defaultWidgetProps: {
       personImage: "",
       garmentImage: "",
