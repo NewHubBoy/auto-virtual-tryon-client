@@ -80,60 +80,79 @@ function DropZoneHandler() {
       }
     };
 
-    // On pointer up after drag, check if image was dropped onto a widget
-    const handlePointerUp = () => {
+    // On pointer up after drag, check if images were dropped onto a widget
+    const handlePointerUp = (e: PointerEvent) => {
       const snapshot = originals.current;
       if (snapshot.size === 0) return;
 
+      // Use mouse position to determine which column — consistent for ALL images
+      const pointerPage = editor.screenToPage({ x: e.clientX, y: e.clientY });
+
+      // Collect all moved image shapes
+      const movedImages: { shapeId: TLShapeId; origPos: { x: number; y: number }; src: string; originalSrc: string }[] = [];
       for (const [imageId, origPos] of snapshot.entries()) {
         const shapeId = imageId as unknown as TLShapeId;
         const imageShape = editor.getShape(shapeId);
         if (!imageShape || imageShape.type !== "image") continue;
-
-        // Only act if shape actually moved
         if (imageShape.x === origPos.x && imageShape.y === origPos.y) continue;
 
         const imageBounds = editor.getShapePageBounds(shapeId);
         if (!imageBounds) continue;
 
-        // Find the first widget shape the image overlaps with
-        const widgetShapes = editor
-          .getCurrentPageShapes()
-          .filter((s) => (s as any).type === "custom-widget");
+        const asset = editor.getAsset((imageShape.props as any).assetId);
+        if (!asset) continue;
 
-        for (const ws of widgetShapes) {
-          const wb = editor.getShapePageBounds(ws.id);
-          if (!wb || !imageBounds.collides(wb)) continue;
+        movedImages.push({
+          shapeId,
+          origPos,
+          src: (asset.props as any).src,
+          originalSrc: (asset.meta as any)?.originalSrc || (asset.props as any).src,
+        });
+      }
 
-          const asset = editor.getAsset((imageShape.props as any).assetId);
-          if (!asset) break;
+      if (movedImages.length === 0) {
+        originals.current.clear();
+        return;
+      }
 
-          // Copy image into widget (prefer originalSrc from meta, fallback to display src)
-          const originalSrc = (asset.meta as any)?.originalSrc || (asset.props as any).src;
-          const isLeft = imageBounds.center.x < wb.x + wb.w / 2;
-          const imageKey = isLeft ? "personImage" : "garmentImage";
-          const originalKey = isLeft ? "personOriginalImage" : "garmentOriginalImage";
+      // Find the widget under the mouse pointer
+      const widgetShapes = editor
+        .getCurrentPageShapes()
+        .filter((s) => (s as any).type === "custom-widget");
 
-          editor.updateShape({
-            id: ws.id,
-            type: "custom-widget",
-            props: {
-              widgetProps: {
-                ...(ws.props as any).widgetProps,
-                [imageKey]: (asset.props as any).src,
-                [originalKey]: originalSrc,
-              },
-            },
-          } as any);
-
-          // Restore image to original position (copy behavior)
-          editor.updateShape({
-            id: shapeId,
-            type: "image",
-            x: origPos.x,
-            y: origPos.y,
-          } as any);
+      let targetWidget = null;
+      let targetBounds = null;
+      for (const ws of widgetShapes) {
+        const wb = editor.getShapePageBounds(ws.id);
+        if (wb && pointerPage.x >= wb.x && pointerPage.x <= wb.x + wb.w && pointerPage.y >= wb.y && pointerPage.y <= wb.y + wb.h) {
+          targetWidget = ws;
+          targetBounds = wb;
           break;
+        }
+      }
+
+      if (targetWidget && targetBounds) {
+        // Determine column ONCE based on mouse position
+        const isLeft = pointerPage.x < targetBounds.x + targetBounds.w / 2;
+        const wp = (targetWidget.props as any).widgetProps || {};
+
+        // Batch-append all images to the same column
+        const newSrcs = movedImages.map(m => m.src);
+        const newOrigs = movedImages.map(m => m.originalSrc);
+
+        if (isLeft) {
+          const imgs = [...(wp.personImages || []), ...newSrcs];
+          const origs = [...(wp.personOriginalImages || []), ...newOrigs];
+          editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, personImages: imgs, personOriginalImages: origs } } } as any);
+        } else {
+          const imgs = [...(wp.garmentImages || []), ...newSrcs];
+          const origs = [...(wp.garmentOriginalImages || []), ...newOrigs];
+          editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, garmentImages: imgs, garmentOriginalImages: origs } } } as any);
+        }
+
+        // Restore all images to original positions
+        for (const m of movedImages) {
+          editor.updateShape({ id: m.shapeId, type: "image", x: m.origPos.x, y: m.origPos.y } as any);
         }
       }
 
@@ -191,60 +210,27 @@ function DropZoneHandler() {
       }
 
       if (targetWidget) {
-        // Drop on widget: store both original and thumbnail
-        const [thumbnail, original] = await Promise.all([
-          resizeImage(images[0]),
-          readFileAsDataUrl(images[0]),
-        ]);
-        
+        // Drop on widget: append all images to the relevant column
         const wb = editor.getShapePageBounds(targetWidget.id);
         const isLeft = wb ? (point.x < wb.x + wb.w / 2) : true;
-        const imageKey = isLeft ? "personImage" : "garmentImage";
-        const originalKey = isLeft ? "personOriginalImage" : "garmentOriginalImage";
+        const wp = (targetWidget.props as any).widgetProps || {};
 
-        editor.updateShape({
-          id: targetWidget.id,
-          type: "custom-widget",
-          props: {
-            widgetProps: {
-              ...(targetWidget.props as any).widgetProps,
-              [imageKey]: thumbnail,
-              [originalKey]: original,
-            },
-          },
-        } as any);
+        // Process all dropped images
+        const processed = await Promise.all(images.map(async (f) => ({
+          thumbnail: await resizeImage(f),
+          original: await readFileAsDataUrl(f),
+        })));
 
-        // Remaining images (if multiple) → create canvas shapes nearby
-        if (images.length > 1) {
-          const rest = images.slice(1);
-          const results = await Promise.all(rest.map(async (f) => ({
-            thumbnail: await resizeImage(f),
-            original: await readFileAsDataUrl(f),
-          })));
-          const offset = (targetWidget.props as any).w + GRID_GAP;
-          const positions = gridPositions(results.length, point.x + offset, point.y);
-          const assets = results.map((r, i) => ({
-            id: AssetRecordType.createId(),
-            typeName: "asset" as const,
-            type: "image" as const,
-            meta: { originalSrc: r.original },
-            props: {
-              name: rest[i].name, src: r.thumbnail, w: IMG_W, h: IMG_H,
-              fileSize: rest[i].size, mimeType: rest[i].type, isAnimated: false,
-            },
-          }));
-          editor.createAssets(assets);
-          editor.createShapes(
-            assets.map((asset, i) => ({
-              id: createShapeId(),
-              type: "image" as const,
-              x: positions[i].x,
-              y: positions[i].y,
-              props: { assetId: asset.id, w: IMG_W, h: IMG_H },
-            }))
-          );
-          sendWidgetsToBack(editor);
+        if (isLeft) {
+          const imgs = [...(wp.personImages || []), ...processed.map(r => r.thumbnail)];
+          const origs = [...(wp.personOriginalImages || []), ...processed.map(r => r.original)];
+          editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, personImages: imgs, personOriginalImages: origs } } } as any);
+        } else {
+          const imgs = [...(wp.garmentImages || []), ...processed.map(r => r.thumbnail)];
+          const origs = [...(wp.garmentOriginalImages || []), ...processed.map(r => r.original)];
+          editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, garmentImages: imgs, garmentOriginalImages: origs } } } as any);
         }
+
         return;
       }
 
