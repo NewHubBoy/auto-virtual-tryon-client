@@ -69,32 +69,23 @@ function DropZoneHandler() {
   const originals = useRef(new Map<string, { x: number; y: number }>());
 
   useEffect(() => {
-    // Track original positions of image shapes when they first move
-    const unsub = editor.store.listen(
-      (entry) => {
-        for (const [id, [prev, next]] of Object.entries(entry.changes.updated)) {
-          if (
-            prev.typeName === "shape" &&
-            (prev as any).type === "image" &&
-            next.typeName === "shape" &&
-            (next as any).type === "image"
-          ) {
-            if (!originals.current.has(id)) {
-              originals.current.set(id, { x: (prev as any).x, y: (prev as any).y });
-            }
-          }
+    // Snapshot all image positions on pointerdown (before any drag begins)
+    const handlePointerDown = () => {
+      originals.current.clear();
+      const allShapes = editor.getCurrentPageShapes();
+      for (const shape of allShapes) {
+        if (shape.type === "image") {
+          originals.current.set(shape.id as string, { x: shape.x, y: shape.y });
         }
-      },
-      { source: "user", scope: "document" }
-    );
+      }
+    };
 
     // On pointer up after drag, check if image was dropped onto a widget
     const handlePointerUp = () => {
-      const entries = [...originals.current.entries()];
-      if (entries.length === 0) return;
-      originals.current.clear();
+      const snapshot = originals.current;
+      if (snapshot.size === 0) return;
 
-      for (const [imageId, origPos] of entries) {
+      for (const [imageId, origPos] of snapshot.entries()) {
         const shapeId = imageId as unknown as TLShapeId;
         const imageShape = editor.getShape(shapeId);
         if (!imageShape || imageShape.type !== "image") continue;
@@ -145,6 +136,9 @@ function DropZoneHandler() {
           break;
         }
       }
+
+      // Clear snapshot
+      originals.current.clear();
     };
 
     const handleDrop = async (e: DragEvent) => {
@@ -302,11 +296,12 @@ function DropZoneHandler() {
       }
     };
 
+    window.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("drop", handleDrop, { capture: true });
     window.addEventListener("dragover", handleDragOver, { capture: true });
     return () => {
-      unsub();
+      window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("drop", handleDrop, { capture: true });
       window.removeEventListener("dragover", handleDragOver, { capture: true });
