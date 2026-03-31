@@ -1,7 +1,9 @@
 import { type ReactNode } from "react";
 import { type IWidgetShape } from "./widget-shape";
 import { VirtualTryOnWidget } from "./virtual-tryon";
-import { Layers, Shirt } from "lucide-react";
+import { SceneReplaceWidget } from "./scene-replace";
+import { ActionChangeWidget } from "./action-change";
+import { Layers, Shirt, Image, PersonStanding } from "lucide-react";
 
 export interface WidgetDefinition {
   id: string;             // 唯一 ID
@@ -12,6 +14,11 @@ export interface WidgetDefinition {
   defaultWidgetProps?: Record<string, any>;
   // 渲染主体：接收 tldraw 形状信息，返回 React 节点
   Content: (props: { shape: IWidgetShape }) => ReactNode;
+  // 拖拽图片到 widget 时，左侧和右侧对应的 prop 名
+  dropProps?: {
+    left: { images: string; originals: string };
+    right: { images: string; originals: string };
+  };
 }
 
 export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
@@ -28,6 +35,46 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
       buttonText: "Try On",
     },
     Content: VirtualTryOnWidget,
+    dropProps: {
+      left: { images: "personImages", originals: "personOriginalImages" },
+      right: { images: "garmentImages", originals: "garmentOriginalImages" },
+    },
+  },
+  "scene-replace": {
+    id: "scene-replace",
+    toolbarIcon: <Image className="w-5 h-5" />,
+    label: "Scene Replace",
+    defaultSize: { w: 390, h: 236 },
+    defaultWidgetProps: {
+      subjectImages: [],
+      sceneImages: [],
+      subjectOriginalImages: [],
+      sceneOriginalImages: [],
+      buttonText: "Replace Scene",
+    },
+    Content: SceneReplaceWidget,
+    dropProps: {
+      left: { images: "subjectImages", originals: "subjectOriginalImages" },
+      right: { images: "sceneImages", originals: "sceneOriginalImages" },
+    },
+  },
+  "action-change": {
+    id: "action-change",
+    toolbarIcon: <PersonStanding className="w-5 h-5" />,
+    label: "Action Change",
+    defaultSize: { w: 390, h: 236 },
+    defaultWidgetProps: {
+      personImages: [],
+      actionImages: [],
+      personOriginalImages: [],
+      actionOriginalImages: [],
+      buttonText: "Change Action",
+    },
+    Content: ActionChangeWidget,
+    dropProps: {
+      left: { images: "personImages", originals: "personOriginalImages" },
+      right: { images: "actionImages", originals: "actionOriginalImages" },
+    },
   },
   "wardrobe-example": {
     id: "wardrobe-example",

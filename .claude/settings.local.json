@@ -11,7 +11,8 @@
       "Bash(grep -r getShapeBounds /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/@tldraw/ --include=*.mjs -l)",
       "mcp__sequential-thinking__sequentialthinking",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(npm run:*)"
     ]
   }
 }

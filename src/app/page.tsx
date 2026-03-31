@@ -85,6 +85,15 @@ function DropZoneHandler() {
       const snapshot = originals.current;
       if (snapshot.size === 0) return;
 
+      // If the selection includes non-image shapes (e.g. widget, geo),
+      // this is a group move — skip drop-to-widget logic entirely
+      const selectedShapes = editor.getSelectedShapes();
+      const hasNonImage = selectedShapes.some((s) => s.type !== "image");
+      if (hasNonImage) {
+        originals.current.clear();
+        return;
+      }
+
       // Use mouse position to determine which column — consistent for ALL images
       const pointerPage = editor.screenToPage({ x: e.clientX, y: e.clientY });
 
@@ -140,17 +149,16 @@ function DropZoneHandler() {
         const newSrcs = movedImages.map(m => m.src);
         const newOrigs = movedImages.map(m => m.originalSrc);
 
-        if (isLeft) {
-          const imgs = [...(wp.personImages || []), ...newSrcs];
-          const origs = [...(wp.personOriginalImages || []), ...newOrigs];
-          editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, personImages: imgs, personOriginalImages: origs } } } as any);
-        } else {
-          const imgs = [...(wp.garmentImages || []), ...newSrcs];
-          const origs = [...(wp.garmentOriginalImages || []), ...newOrigs];
-          editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, garmentImages: imgs, garmentOriginalImages: origs } } } as any);
-        }
+        // Resolve drop prop names from the widget's registry config
+        const widgetId = (targetWidget.props as any).widgetId;
+        const registry = WIDGET_REGISTRY[widgetId];
+        const dp = registry?.dropProps;
+        if (!dp) { originals.current.clear(); return; }
 
-        // Restore all images to original positions
+        const side = isLeft ? dp.left : dp.right;
+        const imgs = [...(wp[side.images] || []), ...newSrcs];
+        const origs = [...(wp[side.originals] || []), ...newOrigs];
+        editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, [side.images]: imgs, [side.originals]: origs } } } as any);
         for (const m of movedImages) {
           editor.updateShape({ id: m.shapeId, type: "image", x: m.origPos.x, y: m.origPos.y } as any);
         }
@@ -215,21 +223,22 @@ function DropZoneHandler() {
         const isLeft = wb ? (point.x < wb.x + wb.w / 2) : true;
         const wp = (targetWidget.props as any).widgetProps || {};
 
+        // Resolve drop prop names from the widget's registry config
+        const widgetId = (targetWidget.props as any).widgetId;
+        const registry = WIDGET_REGISTRY[widgetId];
+        const dp = registry?.dropProps;
+        if (!dp) return;
+
         // Process all dropped images
         const processed = await Promise.all(images.map(async (f) => ({
           thumbnail: await resizeImage(f),
           original: await readFileAsDataUrl(f),
         })));
 
-        if (isLeft) {
-          const imgs = [...(wp.personImages || []), ...processed.map(r => r.thumbnail)];
-          const origs = [...(wp.personOriginalImages || []), ...processed.map(r => r.original)];
-          editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, personImages: imgs, personOriginalImages: origs } } } as any);
-        } else {
-          const imgs = [...(wp.garmentImages || []), ...processed.map(r => r.thumbnail)];
-          const origs = [...(wp.garmentOriginalImages || []), ...processed.map(r => r.original)];
-          editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, garmentImages: imgs, garmentOriginalImages: origs } } } as any);
-        }
+        const side = isLeft ? dp.left : dp.right;
+        const imgs = [...(wp[side.images] || []), ...processed.map(r => r.thumbnail)];
+        const origs = [...(wp[side.originals] || []), ...processed.map(r => r.original)];
+        editor.updateShape({ id: targetWidget.id, type: "custom-widget", props: { widgetProps: { ...wp, [side.images]: imgs, [side.originals]: origs } } } as any);
 
         return;
       }
