@@ -120,14 +120,18 @@ function DropZoneHandler() {
 
           // Copy image into widget (prefer originalSrc from meta, fallback to display src)
           const originalSrc = (asset.meta as any)?.originalSrc || (asset.props as any).src;
+          const isLeft = imageBounds.center.x < wb.x + wb.w / 2;
+          const imageKey = isLeft ? "personImage" : "garmentImage";
+          const originalKey = isLeft ? "personOriginalImage" : "garmentOriginalImage";
+
           editor.updateShape({
             id: ws.id,
             type: "custom-widget",
             props: {
               widgetProps: {
                 ...(ws.props as any).widgetProps,
-                imageUrl: (asset.props as any).src,
-                originalImageUrl: originalSrc,
+                [imageKey]: (asset.props as any).src,
+                [originalKey]: originalSrc,
               },
             },
           } as any);
@@ -199,14 +203,20 @@ function DropZoneHandler() {
           resizeImage(images[0]),
           readFileAsDataUrl(images[0]),
         ]);
+        
+        const wb = editor.getShapePageBounds(targetWidget.id);
+        const isLeft = wb ? (point.x < wb.x + wb.w / 2) : true;
+        const imageKey = isLeft ? "personImage" : "garmentImage";
+        const originalKey = isLeft ? "personOriginalImage" : "garmentOriginalImage";
+
         editor.updateShape({
           id: targetWidget.id,
           type: "custom-widget",
           props: {
             widgetProps: {
               ...(targetWidget.props as any).widgetProps,
-              imageUrl: thumbnail,
-              originalImageUrl: original,
+              [imageKey]: thumbnail,
+              [originalKey]: original,
             },
           },
         } as any);

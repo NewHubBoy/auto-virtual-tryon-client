@@ -21,58 +21,64 @@ export function VirtualTryOnWidget({ shape }: { shape: IWidgetShape }) {
   };
 
   const p = shape.props.widgetProps || {};
-  const hasImage = !!p.imageUrl;
 
   return (
-    <div className="flex flex-col w-full h-full bg-background border border-border shadow-2xl overflow-hidden rounded-xl">
-      {/* Header */}
-      <div className="h-12 border-b border-border bg-muted/50 flex items-center px-4 font-semibold text-sm shadow-sm gap-2">
-        <span className="text-xl select-none">{p.iconContent !== undefined ? p.iconContent : "✨"}</span>
-        <span className="flex-1 truncate select-none">{p.title !== undefined ? p.title : "AI Virtual Try-On"}</span>
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 p-4 flex flex-col items-center justify-center text-muted-foreground text-sm gap-3">
-        <input
-          className="font-medium bg-transparent outline-none text-center pointer-events-auto focus:ring-1 focus:ring-primary rounded px-2 w-full"
-          value={p.textContent !== undefined ? p.textContent : "Drag an outfit here"}
-          onChange={(e) => updateProp("textContent", e.target.value)}
-          onPointerDown={(e) => e.stopPropagation()}
-          placeholder="Description..."
+    <div className="flex flex-col w-full h-full bg-white/80 dark:bg-black/80 backdrop-blur-xl rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] ring-1 ring-black/5 dark:ring-white/10 overflow-hidden pointer-events-auto transition-shadow hover:shadow-[0_8px_30px_rgb(0,0,0,0.12)]">
+      
+      {/* Dual Image Slots Area */}
+      <div className="flex-1 flex items-center justify-center p-2.5 gap-2.5">
+        <ImageSlot 
+          label="Model" 
+          image={p.personImage} 
+          onClear={() => updateProp('personImage', '')} 
         />
-
-        {hasImage ? (
-          <div className="flex-1 w-full relative rounded-xl overflow-hidden bg-muted/20 border border-border">
-            <img
-              src={p.imageUrl}
-              alt="Outfit"
-              className="w-full h-full object-contain pointer-events-none select-none"
-            />
-            <button
-              className="absolute top-2 right-2 w-6 h-6 rounded-full bg-background/80 border border-border flex items-center justify-center text-muted-foreground hover:text-destructive pointer-events-auto transition-colors"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => updateProp("imageUrl", "")}
-            >
-              ×
-            </button>
-          </div>
-        ) : (
-          <div className="flex-1 w-full border-2 border-dashed border-muted-foreground/30 rounded-xl flex flex-col items-center justify-center text-xs gap-2 bg-muted/20">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg>
-            Drop Image Here
-          </div>
-        )}
-
-        <div className="w-full px-2">
-          <input
-            className="w-full text-center truncate bg-primary text-primary-foreground h-9 rounded-md pointer-events-auto text-sm font-medium hover:bg-primary/90 transition-colors outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary cursor-text"
-            value={p.buttonText !== undefined ? p.buttonText : "Generate Outfit"}
-            onChange={(e) => updateProp("buttonText", e.target.value)}
-            onPointerDown={(e) => e.stopPropagation()}
-            placeholder="Button Text..."
-          />
-        </div>
+        <ImageSlot 
+          label="Garment" 
+          image={p.garmentImage} 
+          onClear={() => updateProp('garmentImage', '')} 
+        />
       </div>
+
+      {/* Footer / Minimal Action Button */}
+      <div className="px-2.5 pb-2.5 pt-0.5">
+        <button 
+          onPointerDown={(e) => e.stopPropagation()}
+          className="w-full py-2.5 rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] text-foreground text-xs font-semibold shadow-sm active:scale-[0.98] transition-all hover:bg-black/5 dark:hover:bg-white/5 outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/20 flex items-center justify-center gap-2"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="M22 8l-2 2 2 2-2 2 2 2"/><path d="M12 2v20"/><path d="m14 18-2 2-2-2"/><path d="m14 6-2-2-2 2"/></svg>
+          {p.buttonText || "Try On"}
+        </button>
+      </div>
+
+    </div>
+  );
+}
+
+function ImageSlot({ label, image, onClear }: { label: string; image: string; onClear: () => void }) {
+  if (image) {
+    return (
+      <div className="flex-1 aspect-[9/16] relative rounded-xl overflow-hidden bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 group">
+        <img 
+          src={image} 
+          alt={label} 
+          className="w-full h-full object-cover pointer-events-none select-none" 
+        />
+        <button 
+          onPointerDown={(e) => e.stopPropagation()} 
+          onClick={onClear} 
+          title={`Remove ${label}`}
+          className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-full bg-black/40 text-white text-[10px] opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-md hover:bg-black/60 active:scale-95"
+        >
+          ✕
+        </button>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="flex-1 aspect-[9/16] flex flex-col items-center justify-center rounded-xl border border-dashed border-black/15 dark:border-white/15 bg-transparent text-black/40 dark:text-white/40 text-xs uppercase tracking-widest font-semibold gap-2 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
+       <svg className="w-5 h-5 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg>
+       {label}
     </div>
   );
 }

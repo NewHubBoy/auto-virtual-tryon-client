@@ -7,7 +7,11 @@
       "Bash(ls /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/tldraw/dist-esm/index*)",
       "Bash(grep -r export.*createShapeId /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/@tldraw/ --include=*.mjs)",
       "Bash(grep -r \"function createShapeId\\\\|const createShapeId\\\\|createShapeId =\" /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/@tldraw/ --include=*.mjs)",
-      "Bash(npx next:*)"
+      "Bash(npx next:*)",
+      "Bash(grep -r getShapeBounds /Volumes/DockCase/codes/auto-virtual-tryon-client/node_modules/@tldraw/ --include=*.mjs -l)",
+      "mcp__sequential-thinking__sequentialthinking",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
     ]
   }
 }
