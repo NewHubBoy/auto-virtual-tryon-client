@@ -1,12 +1,13 @@
 "use client";
 
-import { Tldraw, useEditor, createShapeId, AssetRecordType, type TLShapeId } from "tldraw";
+import { Tldraw, useEditor, createShapeId, AssetRecordType, type TLShapeId, serializeTldrawJson, parseTldrawJsonFile } from "tldraw";
 import "tldraw/tldraw.css";
 import { useEffect, useRef } from "react";
 import { UiOverlay } from "@/components/ui-overlay";
 import { LeftToolbar } from "@/components/left-toolbar";
 import { WidgetShapeUtil } from "@/components/widgets/widget-shape";
 import { WIDGET_REGISTRY } from "@/components/widgets/registry";
+import * as api from "@/lib/api";
 
 const customShapeUtils = [WidgetShapeUtil];
 
@@ -306,6 +307,60 @@ function DropZoneHandler() {
   return null;
 }
 
+/** Handles save/load events dispatched from UiOverlay (which lives outside Tldraw) */
+function CanvasPersistence() {
+  const editor = useEditor();
+
+  useEffect(() => {
+    const handleSave = async (e: Event) => {
+      const { projectId, name } = (e as CustomEvent).detail;
+      try {
+        const json = await serializeTldrawJson(editor);
+        let result;
+        if (projectId) {
+          result = await api.updateProject(projectId, { data: json });
+        } else {
+          result = await api.createProject(name || "Untitled", json);
+        }
+        window.dispatchEvent(
+          new CustomEvent("canvas-save-result", { detail: { id: result.id } })
+        );
+      } catch (err: any) {
+        window.dispatchEvent(
+          new CustomEvent("canvas-save-result", {
+            detail: { error: err.message || "Save failed" },
+          })
+        );
+      }
+    };
+
+    const handleLoad = (e: Event) => {
+      const { data } = (e as CustomEvent).detail;
+      try {
+        const result = parseTldrawJsonFile({
+          json: data,
+          schema: editor.store.schema,
+        });
+        if (result.ok) {
+          const snapshot = result.value.getStoreSnapshot();
+          editor.loadSnapshot(snapshot);
+        }
+      } catch {
+        // silently ignore parse errors
+      }
+    };
+
+    window.addEventListener("canvas-save", handleSave);
+    window.addEventListener("canvas-load", handleLoad);
+    return () => {
+      window.removeEventListener("canvas-save", handleSave);
+      window.removeEventListener("canvas-load", handleLoad);
+    };
+  }, [editor]);
+
+  return null;
+}
+
 export default function Home() {
   return (
     <div className="fixed inset-0 w-screen h-screen">
@@ -323,6 +378,7 @@ export default function Home() {
       >
         <LeftToolbar />
         <DropZoneHandler />
+        <CanvasPersistence />
       </Tldraw>
 
       {/* Our custom shadcn/ui overlay */}
